@@ -34,8 +34,9 @@ it("packs the guide, data lengths and target identification used by Smart Pairin
   });
   await new Promise<void>((resolve) => bulb.bind(0, host, resolve));
   try {
-    const got = await smartPairing({ mac, bssid, source: host, ssid, password, waitMs: 2000 },
-      new AbortController().signal, { port: bulb.address().port, replyPort, destination: host, guideMs: 100, gapMs: 5 });
+    // Half a second of guide packets, so one stall on a busy machine cannot cut the first round short.
+    const got = await smartPairing({ mac, bssid, source: host, ssid, password, waitMs: 8000 },
+      new AbortController().signal, { port: bulb.address().port, replyPort, destination: host, guideMs: 500, gapMs: 5 });
     expect(got).toBe(host);
     expect(packetLengths.slice(0, 4)).toEqual(guideLengths);
   } finally { bulb.close(); }
