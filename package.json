@@ -1,6 +1,6 @@
 {
   "name": "wiz-cli",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "description": "Control, diagnose and set up WiZ smart bulbs over your local network or the WiZ cloud",
   "type": "module",
