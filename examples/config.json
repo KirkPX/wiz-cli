@@ -1,0 +1,6 @@
+{
+  "baseUrl": "https://api.wiz.world",
+  "account": "default",
+  "readOnly": false,
+  "timeoutMs": 30000
+}
