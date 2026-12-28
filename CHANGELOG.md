@@ -1,8 +1,15 @@
 # Changelog
 
+## 0.1.1
+
+- A service that asks for a wait of more than a minute no longer makes the command sit silent. It stops
+  and says the service is limiting requests.
+- Stop loading `.env` automatically from the current working directory; use `node --env-file=<path>` explicitly for local development.
+- Rewrite the README and package description to cover local bulb control, cloud management, diagnostics, and setup.
+
 ## 0.1.0
 
-Unreleased.
+First release.
 
 - List WiZ bulbs, read their state, and switch them on or off.
 - Check local and cloud connections with doctor and set up bulbs that have lost Wi-Fi.

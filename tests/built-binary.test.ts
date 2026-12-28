@@ -24,11 +24,16 @@ type Run = { code: number | null; stdout: string; stderr: string };
 /** Run the built CLI. stdin is closed unless `input` is given, so nothing can hang on it. */
 function run(
   args: string[],
-  opts: { env?: Record<string, string>; input?: string; nodeArgs?: string[] } = {}
+  opts: { env?: Record<string, string | undefined>; input?: string; nodeArgs?: string[]; cwd?: string } = {}
 ): Promise<Run> {
   return new Promise((resolve, reject) => {
+    const env: Record<string, string | undefined> = { ...process.env, ...opts.env };
+    for (const [k, v] of Object.entries(env)) {
+      if (v === undefined) delete env[k];
+    }
     const child = spawn(process.execPath, [...(opts.nodeArgs ?? []), distIndex, ...args], {
-      env: { ...process.env, ...opts.env },
+      cwd: opts.cwd,
+      env: env as NodeJS.ProcessEnv,
       stdio: [opts.input === undefined ? "ignore" : "pipe", "pipe", "pipe"],
     });
     let stdout = "";
@@ -80,6 +85,17 @@ describe("built binary smoke test", () => {
     const { code, stdout } = await run(["auth"]);
     expect(code).toBe(0);
     expect(JSON.parse(stdout)).toMatchObject({ authenticated: false });
+  });
+
+  it("ignores a .env file in the current working directory", async () => {
+    const dir = tempDir("wiz dotenv ");
+    writeFileSync(path.join(dir, ".env"), "WIZ_ACCOUNT=from-dotenv\nWIZ_API_KEY=secret-from-dotenv\n");
+    const { code, stdout } = await run(["auth"], {
+      cwd: dir,
+      env: { WIZ_ACCOUNT: undefined, WIZ_API_KEY: undefined },
+    });
+    expect(code).toBe(0);
+    expect(JSON.parse(stdout)).toMatchObject({ account: "default", authenticated: false });
   });
 
   it("login takes no site or key argument", async () => {

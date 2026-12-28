@@ -1,6 +1,9 @@
 #!/usr/bin/env node
+import { createRequire } from "node:module";
 import { Command, Option } from "commander";
 import { parseCount, parseId, parsePercent } from "./cli/parse.js";
+
+const { version } = createRequire(import.meta.url)("../package.json") as { version: string };
 
 function cloudOptions(command: Command): Command {
   return command
@@ -18,15 +21,6 @@ function bodyOptions(command: Command): Command {
   return command
     .option("--data <json>", "JSON fields, @file, or - for standard input")
     .option("--data-file <path>", "Read JSON fields from a file");
-}
-
-// Load a local .env if one sits in the working directory, so the OAuth app
-// credentials and other WIZ_* settings can live there for development and
-// automation. Node reads it; no dependency is added. A missing file is normal.
-try {
-  process.loadEnvFile();
-} catch {
-  // No .env here, or it could not be read: fall back to the real environment.
 }
 
 // Exit cleanly when the reader closes the pipe early (`wiz doctor | head -1`).
@@ -61,7 +55,7 @@ program.configureOutput({
 program
   .name("wiz")
   .description("Check, control, and set up WiZ bulbs")
-  .version("0.1.0")
+  .version(version)
   .option("--json", "emit machine-readable JSON")
   .option("--read-only", "refuse any command that would change remote data")
   .option("--verbose", "emit diagnostic details");

@@ -19,6 +19,13 @@ file per environment, or to commit a shared file to a team's own repo.
 Highest first: command flags, environment variables, the settings file (and the
 keychain for the key), defaults.
 
+The CLI never loads a `.env` file from the working directory on its own. For local
+development with a `.env` file, pass it to Node explicitly:
+
+```bash
+node --env-file=.env dist/index.js doctor
+```
+
 ## Settings
 
 See [examples/config.json](../examples/config.json) for a full file.

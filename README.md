@@ -3,7 +3,17 @@
 [![CI](https://github.com/KirkPX/wiz-cli/actions/workflows/ci.yml/badge.svg)](https://github.com/KirkPX/wiz-cli/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-Sign in to the everyday WiZ Connected cloud and check which account the service returns. This is an independent CLI. A terminal gets readable text. A pipe gets JSON.
+Control, diagnose, and set up WiZ smart bulbs over your local network or the WiZ cloud.
+
+```bash
+wiz discover                  # find bulbs on your network
+wiz devices                   # every bulb you have
+wiz on "Desk bulb" --dry-run  # preview a change, send nothing
+wiz doctor --json             # what is wrong, and why
+```
+
+Runs on macOS, Windows and Linux. Output is readable at a terminal and JSON in a pipe,
+every write can be previewed or blocked, and your credentials stay in the OS keychain.
 
 Unofficial: this project is not affiliated with WiZ or Signify. Automated tests run on macOS, Windows and Linux, but nobody has tried it on a real Windows computer yet.
 
@@ -11,16 +21,17 @@ Unofficial: this project is not affiliated with WiZ or Signify. Automated tests 
 
 You need **Node.js 22.18, 24.11 or newer** and Git. Then run:
 
-```sh
+```bash
 cd ~
 git clone https://github.com/KirkPX/wiz-cli.git
 cd wiz-cli
 npm run setup
 ```
 
-To update:
+`cd ~` puts the tool in your home folder. A PowerShell window can open in a system folder,
+where the clone would fail or be hard to find. To update later:
 
-```sh
+```bash
 cd ~/wiz-cli
 git pull
 npm run setup
@@ -33,6 +44,9 @@ On Windows, install Node and Git with `winget install OpenJS.NodeJS.LTS Git.Git`
 a **new** PowerShell window, because an open window keeps the old PATH. You need no compiler.
 
 ## Sign in
+
+Local commands such as `wiz discover`, `wiz get-pilot`, and `wiz set-pilot` work on your LAN
+without cloud sign-in. Cloud commands and full `wiz doctor` checks use your WiZ Connected account.
 
 ### Google
 
@@ -59,7 +73,7 @@ registered clients. [Google Desktop OAuth setup](https://developers.google.com/i
 
 ### Existing WiZ access token
 
-```sh
+```bash
 wiz login --paste
 wiz whoami
 wiz logout
@@ -109,10 +123,10 @@ Highest wins:
 4. Built-in defaults (base URL `https://api.wiz.world`)
 
 ```bash
-wiz config path    # where the settings file lives
-wiz config show    # check the file and print it
-wiz config set readOnly true    # change one setting
-wiz config unset readOnly       # remove it
+wiz config path                  # where the settings file lives
+wiz config show                  # check the file and print it
+wiz config set readOnly true     # change one setting
+wiz config unset readOnly        # remove it
 ```
 
 See [docs/configuration.md](docs/configuration.md) and [examples/config.json](examples/config.json).
@@ -120,29 +134,17 @@ See [docs/configuration.md](docs/configuration.md) and [examples/config.json](ex
 ## First command
 
 ```bash
-wiz whoami            # human-readable in a terminal
-wiz whoami --json     # machine-readable
-wiz whoami > me.json  # JSON when sent to a file or another program, with no flag
+wiz discover                     # find bulbs on your local network
+wiz devices                      # list local, configured, and cloud bulbs
+wiz devices --json               # machine-readable
+wiz devices > devices.json       # JSON when sent to a file or another program, with no flag
 ```
 
-## Output
+## Commands
 
-Every command prints **human-readable** output in a terminal and **JSON** when the output
-is piped or redirected, or when you pass `--json`. A command that fails leaves stdout
-empty and prints the reason on stderr.
+### Local bulbs and power
 
-## Safety
-
-Commands that change data:
-
-- refuse to run in read-only mode (`--read-only`, `WIZ_READ_ONLY=1`, or `"readOnly": true` in the settings file)
-- ask for confirmation, or take `--yes` to skip the question
-- never ask in `--json` or non-interactive mode: pass `--yes`
-- support `--dry-run` to preview without changing anything
-
-## Local bulbs and doctor
-
-```sh
+```bash
 wiz devices --json
 wiz status "Desk bulb"
 wiz on "Desk bulb" --dry-run
@@ -151,7 +153,6 @@ wiz discover
 wiz get-system-config 192.168.1.25
 wiz get-pilot 192.168.1.25
 wiz set-pilot 192.168.1.25 --state on --brightness 60 --dry-run
-wiz doctor --json
 ```
 
 `devices` combines Wi-Fi discovery, configured bulbs, and the signed-in cloud
@@ -159,10 +160,64 @@ list. `status`, `on`, and `off` accept a name, MAC address, or private IPv4
 address. Power changes use the local network when the bulb answers there. If
 the bulb is only in the signed-in cloud list, the command uses WiZ cloud.
 
+Use `wiz get-model-config <address>` and `wiz get-user-config <address>` to check
+which settings the bulb reports. `wiz set-user-config` can set startup behavior
+(`startupMode`), default brightness (`dftDim`), and white ranges (`whiteRange`).
+`wiz set-pilot-fields` accepts model-specific fields such as `c`, `w`,
+`fanSpeed`, and `fanState`. Both take the bulb's address, `--mac`, and a
+JSON object from a file or standard input. Use the field values for your model.
+
+Use `wiz get-pilot <address> --head 1` to read one output on a lamp with two
+separately controlled outputs. To change one output, include `devices` set to
+1 or 2 in the JSON body for `wiz set-pilot-fields`.
+
+Read network details with `wiz get-wifi-config <address>`. If the bulb lacks that
+read, the CLI checks its identity and reports the address, network name, and signal
+strength where available. Wi-Fi passwords stay out of the output. The local write
+commands below take the bulb address, its `--mac`, and `--data @file.json` or
+`--data -`. Preview with `--dry-run`. Use `--yes` to confirm a write from a script.
+
+| Command | Settings |
+|---|---|
+| `set-state` | Model-specific pilot fields. Supported bulbs can accept changes without turning on. |
+| `pulse` | `delta` from -100 to 100, excluding zero, and a positive `duration` in milliseconds. |
+| `set-system-config` | System settings such as `homeId`, `rgn`, and `systemConfigTs`. These can affect which home controls the bulb. |
+| `set-model-config` | Hardware settings for the exact model. |
+| `set-effect` | Effect data such as `preview` on supported models. |
+| `sync-ambience` | One brightness and color update for a compatible ambience area. |
+
+Use `wiz firmware status <address>` to read the version and update status. Use
+`wiz firmware update <address> --mac <mac> --dry-run` to preview a local request.
+The bulb downloads the update itself. A reply confirms receipt of the request.
+Check the version again after the bulb restarts. WiZ cloud also has
+`firmware cloud-request` and `firmware cloud-apply` commands for a bulb's cloud ID.
+
+Use `wiz reboot <address> --mac <mac> --dry-run` to preview a restart.
+`wiz factory-reset` takes the same arguments. A factory reset can require
+Wi-Fi setup again. A bulb may stop responding before it confirms either
+command. Check its state before repeating the command.
+
+Use `wiz watch <bulb-address> --mac <bulb-mac> --source <your-ip> --wait 60 --yes`
+to receive status, startup, firmware progress, and SpaceSense reports. It asks the bulb
+to send updates to UDP port 38900 on this computer, then cancels the registration
+when the watch ends. Use `--listener-mac` if the CLI cannot find the adapter's
+MAC address. In JSON mode, the command returns the collected events in a single
+result when the watch ends (up to 1,000 events).
+
+Where the WiZ home requires verified local control, supply its exported local
+security key as `WIZ_LOCAL_KEY`. The CLI uses the key only to sign local requests.
+The WiZ home owner exports the key from [Local Integrations](https://faq.wizconnected.com/hc/sl/7-wiz-v2/faq/1178-local-integrations/?l=no).
+With cloud access, `wiz local-key export <home-id> --yes` saves the key directly
+to the credential store. Set `WIZ_LOCAL_HOME_ID` to select that key for local
+commands. `wiz local-key rotate <home-id> --dry-run` previews replacing the key.
+Every integration that uses the old key will need the new one after rotation.
+
+### Cloud bulbs, rooms, scenes, and schedules
+
 Use the WiZ cloud to register an already connected bulb, rename it, or remove
 it from its home. Use `wiz bulb list` to find the cloud ID and MAC address.
 
-```sh
+```bash
 wiz bulb register 00:11:22:33:44:55 --home-id 123 --room-id 45 --address 192.168.1.25 --name "Desk bulb" --dry-run
 wiz bulb rename 67 "Desk light" --mac 00:11:22:33:44:55 --dry-run
 wiz bulb remove 67 --mac 00:11:22:33:44:55 --dry-run
@@ -187,30 +242,7 @@ Use `wiz scene list <home-id>` to find named scenes. Preview an application with
 and manage their cloud records. Create schedules with `schedule-group create`.
 Use a JSON file with the WiZ fields for create and update commands.
 
-Use `wiz get-model-config <address>` and `wiz get-user-config <address>` to check
-which settings the bulb reports. `wiz set-user-config` can set startup behavior
-(`startupMode`), default brightness (`dftDim`), and white ranges (`whiteRange`).
-`wiz set-pilot-fields` accepts model-specific fields such as `c`, `w`,
-`fanSpeed`, and `fanState`. Both take the bulb's address, `--mac`, and a
-JSON object from a file or standard input. Use the field values for your model.
-
-Use `wiz firmware status <address>` to read the version and update status. Use
-`wiz firmware update <address> --mac <mac> --dry-run` to preview a local request.
-The bulb downloads the update itself. A reply confirms receipt of the request.
-Check the version again after the bulb restarts. WiZ cloud also has
-`firmware cloud-request` and `firmware cloud-apply` commands for a bulb's cloud ID.
-
-Use `wiz reboot <address> --mac <mac> --dry-run` to preview a restart.
-`wiz factory-reset` takes the same arguments. A factory reset can require
-Wi-Fi setup again. A bulb may stop responding before it confirms either
-command. Check its state before repeating the command.
-
-Use `wiz watch <bulb-address> --mac <bulb-mac> --source <your-ip> --wait 60 --yes`
-to receive status, startup, and firmware progress reports. It asks the bulb
-to send updates to UDP port 38900 on this computer, then cancels the registration
-when the watch ends. Use `--listener-mac` if the CLI cannot find the adapter's
-MAC address. In JSON mode, the command returns the collected events in a single
-result when the watch ends. The result holds up to 1,000 events.
+### Doctor and Wi-Fi repair
 
 Doctor reads the local network and WiZ cloud. It checks known addresses directly
 when bulbs ignore broadcasts. It reports the last cloud report and the Wi-Fi name
@@ -218,7 +250,7 @@ only when the bulb or cloud supplies them. A failed check exits with code 1 and
 still writes a single JSON report. `--install` checks the install without using
 the network.
 
-```sh
+```bash
 wiz doctor --device 00:11:22:33:44:55 --address 192.168.1.25
 wiz wifi-password "Example Wi-Fi"
 wiz doctor --repair --device 00:11:22:33:44:55 --ssid "Example Wi-Fi" --home-id 123 --dry-run
@@ -242,43 +274,25 @@ Leave the power on while the CLI waits. Its progress messages show when it finds
 the network, joins it, and confirms the bulb's identity before sending settings.
 Use a longer `--wait` if the bulb takes longer to open its setup network.
 
-Where the WiZ home requires verified local control, supply its exported local
-security key as `WIZ_LOCAL_KEY`. The CLI uses the key only to sign local requests.
-The WiZ home owner exports the key from [Local Integrations](https://faq.wizconnected.com/hc/sl/7-wiz-v2/faq/1178-local-integrations/?l=no).
-With cloud access, `wiz local-key export <home-id> --yes` saves the key directly
-to the credential store. Set `WIZ_LOCAL_HOME_ID` to select that key for local
-commands. `wiz local-key rotate <home-id> --dry-run` previews replacing the key.
-Every integration that uses the old key will need the new one after rotation.
+### Smart Pairing
 
-### Advanced local commands
+Use `wiz smart-pair <bulb-mac> --ssid <network> --bssid <access-point-mac>
+--source <your-ip> --dry-run` to preview Wi-Fi setup with the ESP-Touch
+broadcast used by the WiZ Android app. Save the network password with
+`wiz wifi-password`, put the selected bulb into Smart Pairing mode, and
+use `--yes` to confirm. The broadcast can reach any device in pairing mode
+on that network, so use it on a network set aside for device setup. The CLI
+confirms the selected bulb's MAC address before reporting success. Register a
+newly connected bulb in the cloud separately with `wiz bulb register`.
+[Espressif ESP-Touch guide](https://github.com/EspressifApp/EsptouchForAndroid/blob/master/docs/esptouch-user-guide-en.md)
 
-Use `wiz get-pilot <address> --head 1` to read one output on a lamp with two
-separately controlled outputs. To change one output, include `devices` set to
-1 or 2 in the JSON body for `wiz set-pilot-fields`.
-
-Read network details with `wiz get-wifi-config <address>`. If the bulb lacks that
-read, the CLI checks its identity and reports the address, network name, and signal
-strength where available. Wi-Fi passwords stay
-out of the output. The local write commands below take the bulb address, its
-`--mac`, and `--data @file.json` or `--data -`. Preview with `--dry-run`.
-Use `--yes` to confirm a write from a script.
-
-| Command | Settings |
-|---|---|
-| `set-state` | Model-specific pilot fields. Supported bulbs can accept changes without turning on. |
-| `pulse` | `delta` from -100 to 100, excluding zero, and a positive `duration` in milliseconds. |
-| `set-system-config` | System settings such as `homeId`, `rgn`, and `systemConfigTs`. These can affect which home controls the bulb. |
-| `set-model-config` | Hardware settings for the exact model. |
-| `set-effect` | Effect data such as `preview` on supported models. |
-| `sync-ambience` | One brightness and color update for a compatible ambience area. |
-
-### Named app operations
+### Named app operations and public catalogs
 
 Use `wiz app operations --json` to see the supported WiZ app operations, the
 arguments they take in order, and whether they need a body or MAC address.
 [Coverage and routes](docs/coverage.md) lists the operation names.
 
-```sh
+```bash
 wiz app call getHome 123
 wiz app call getHomeEnergyConsumption 123 last-7-days
 wiz app call pulse 45 --data @pulse.json --dry-run
@@ -298,9 +312,6 @@ Use `wiz public-data status`, `wiz public-data videos`, or
 Use `wiz public-data sports` to find a sport and season, then pass their IDs to
 `wiz public-data games` or `wiz public-data teams` when WiZ publishes those catalogs.
 
-`wiz watch` also reports SpaceSense telemetry from the selected bulb when the
-bulb sends it. The event includes the WiZ counter and report.
-
 For the Sync Box calibration camera, save the WiZ cloud calibration reply
 using `wiz app call initCalibration <sync-box-id> --save-as calibration --yes`.
 `wiz camera-calibration key-exchange` sends a Base64 X25519 public key in
@@ -315,23 +326,26 @@ For operations with a JSON body, the `fields` entry from `wiz app operations
 hold nested settings. Keep the vendor's structure and use a test account for
 the first write.
 
-### Smart Pairing
+## Output
 
-Use `wiz smart-pair <bulb-mac> --ssid <network> --bssid <access-point-mac>
---source <your-ip> --dry-run` to preview Wi-Fi setup with the ESP-Touch
-broadcast used by the WiZ Android app. Save the network password with
-`wiz wifi-password`, put the selected bulb into Smart Pairing mode, and
-use `--yes` to confirm. The broadcast can reach any device in pairing mode
-on that network, so use it on a network set aside for device setup. The CLI
-confirms the selected bulb's MAC address before reporting success. Register a
-newly connected bulb in the cloud separately with `wiz bulb register`.
-[Espressif ESP-Touch guide](https://github.com/EspressifApp/EsptouchForAndroid/blob/master/docs/esptouch-user-guide-en.md)
+Every command prints **human-readable** output in a terminal and **JSON** when the output
+is piped or redirected, or when you pass `--json`. A command that fails leaves stdout
+empty and prints the reason on stderr.
+
+## Safety
+
+Commands that change data:
+
+- refuse to run in read-only mode (`--read-only`, `WIZ_READ_ONLY=1`, or `"readOnly": true` in the settings file)
+- ask for confirmation, or take `--yes` to skip the question
+- never ask in `--json` or non-interactive mode: pass `--yes`
+- support `--dry-run` to preview without changing anything
 
 ## Troubleshooting
 
 ```bash
-wiz doctor            # install, settings file, credential store, key
-npm run doctor                 # the same check, when the command itself is not found
+wiz doctor            # install, settings file, credential store, bulbs, cloud
+npm run doctor        # the same check, when the command itself is not found
 ```
 
 - **"Not signed in"**: run `wiz login`, or set `WIZ_API_KEY`.
@@ -355,4 +369,3 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 ## License
 
 MIT. See [LICENSE](LICENSE). To report a security problem, see [SECURITY.md](SECURITY.md).
-
