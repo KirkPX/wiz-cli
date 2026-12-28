@@ -1,8 +1,8 @@
 {
   "name": "wiz-cli",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
-  "description": "Verify everyday WiZ Connected account access",
+  "description": "Control, diagnose and set up WiZ smart bulbs over your local network or the WiZ cloud",
   "type": "module",
   "repository": {
     "type": "git",
