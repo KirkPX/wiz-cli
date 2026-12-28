@@ -25,7 +25,9 @@ export type AuthOpts = {
 export async function authCommand(opts: AuthOpts): Promise<void> {
   if (opts.status) return authStatus(opts);
   if (opts.logout) return authLogout(opts);
-  if (opts.login || opts.apiKey) return authLogin(opts);
+  if (opts.login || opts.apiKey) {
+    return authLogin(opts.apiKey === "-" ? { ...opts, apiKey: await readKeyFromStdin() } : opts);
+  }
   return authStatus(opts);
 }
 
@@ -34,7 +36,7 @@ async function authLogin(opts: AuthOpts): Promise<void> {
   if (!apiKey) {
     throw new UsageError(
       "No API key given.",
-      "Run `wiz login`, or pass --api-key for automation."
+      "Run `wiz login`, or pipe the key into `wiz auth --login --api-key -`."
     );
   }
   const { account, baseUrl } = resolveConfig({ account: opts.account, apiKey });
@@ -56,6 +58,22 @@ async function authLogin(opts: AuthOpts): Promise<void> {
     { saved: true, account, apiKey: redact(apiKey), credentialStore: savedTo, persistent: store.persistent },
     `Saved API key for account "${account}" (${redact(apiKey)}) in your ${storeLabel(savedTo)}.`
   );
+}
+
+/** `--api-key -` keeps the key out of shell history and the process list. */
+async function readKeyFromStdin(stdin: NodeJS.ReadStream = process.stdin): Promise<string> {
+  if (stdin.isTTY) {
+    throw new UsageError(
+      "--api-key - reads the key from standard input, but nothing is piped in.",
+      "Pipe the key in, or run `wiz login`, which asks for it without showing it."
+    );
+  }
+  let text = "";
+  stdin.setEncoding("utf-8");
+  for await (const chunk of stdin) text += chunk;
+  const key = text.trim();
+  if (!key) throw new UsageError("--api-key - read nothing from standard input.");
+  return key;
 }
 
 async function authLogout(opts: AuthOpts): Promise<void> {
