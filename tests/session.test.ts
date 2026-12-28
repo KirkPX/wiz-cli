@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -40,7 +40,12 @@ it("shares sign-in and renewal across CLI invocations and keeps doctor headless"
       case "google_v2":
         counts.signIn++;
         await delay(120);
-        if (refuseSignIn) return reply(401, {});
+        if (refuseSignIn) {
+          // Refuse only once the other command waits for the lock. On a busy machine it can start
+          // so late that it is a new sign-in, not a shared one.
+          for (let i = 0; i < 80 && !(await readdir(scratch)).some((name) => name.startsWith(".wiz-session-")); i++) await delay(50);
+          return reply(401, {});
+        }
         break;
       case "refresh_token":
         counts.refresh++;
